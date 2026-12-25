@@ -10,6 +10,7 @@ import androidx.core.graphics.createBitmap
 import app.lawnchair.gestures.handlers.GestureHandler
 import app.lawnchair.gestures.handlers.NoOpGestureHandler
 import app.lawnchair.gestures.handlers.OpenAppDrawerGestureHandler
+import app.lawnchair.gestures.handlers.OpenAppLauncherCategoriesHandler
 import app.lawnchair.gestures.handlers.OpenAppGestureHandler
 import app.lawnchair.gestures.handlers.OpenAppSearchGestureHandler
 import app.lawnchair.gestures.handlers.OpenAppTarget
@@ -111,6 +112,15 @@ sealed class GestureHandlerConfig {
     data object OpenAppSearch :
         Simple(R.string.gesture_handler_open_app_search, ::OpenAppSearchGestureHandler) {
         override val iconRes = R.drawable.ic_search
+
+        override fun isExternallyInvokable() = true
+    }
+
+    @Serializable
+    @SerialName("openAppLauncherCategories")
+    data object OpenAppLauncherCategories :
+        Simple(R.string.gesture_handler_applauncher_categories, ::OpenAppLauncherCategoriesHandler) {
+        override val iconRes = R.drawable.ic_apps
 
         override fun isExternallyInvokable() = true
     }

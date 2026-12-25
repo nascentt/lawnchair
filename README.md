@@ -27,6 +27,10 @@ This branch houses the codebase of Lawnchair 16, which is currently in beta and 
 - Global search for apps, contacts, and web results from the home screen.
 - Customization options for icon packs, fonts, and color settings.
 
+### AppLauncher+ category drawer (fork integration)
+
+The **Open AppLauncher+ categories** gesture action requires the [AppLauncher+ companion app](https://github.com/nascentt/applauncher) (`com.altlimit.applauncher`) to provide category data. Install AppLauncher+ and allow it to finish categorizing apps. Then, in AppLauncher+ Settings, enable **Allow other apps to read categories** (the public category-data access option; off by default). This read-only integration shares app names, package IDs, and category assignments with other apps on the device; it does not share usage history. If AppLauncher+ is missing or access is disabled, Lawnchair displays the corresponding setup message in the categories screen.
+
 ## Download
 
 <p align="left">

@@ -69,6 +69,7 @@ import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.graphics.ThemeManager as L3ThemeManager
 import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.DaggerSingletonObject
+import com.android.launcher3.util.MSDLPlayerWrapper
 import com.android.launcher3.util.DynamicResource
 import com.android.launcher3.util.SafeCloseable
 import com.patrykmichalik.opto.core.PreferenceManager
@@ -465,6 +466,11 @@ class PreferenceManager2 @Inject constructor(
     val appDrawerHapticFeedback = preference(
         key = booleanPreferencesKey(name = "app_drawer_haptic_feedback"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_app_drawer_haptic_feedback),
+    )
+
+    val customVibrationDuration = preference(
+        key = intPreferencesKey(name = "gesture_haptic_duration_ms"),
+        defaultValue = 100,
     )
 
     val hiddenAppsInSearch = preference(
@@ -911,6 +917,11 @@ class PreferenceManager2 @Inject constructor(
     init {
         preferencesDataStore.data
             .onEach { cachedPreferences = it }
+            .launchIn(scope)
+
+        customVibrationDuration.get()
+            .distinctUntilChanged()
+            .onEach { MSDLPlayerWrapper.setCustomFeedbackDurationMs(it) }
             .launchIn(scope)
 
         initializeIconShape(iconShape.firstCached(this))

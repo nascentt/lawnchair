@@ -1,7 +1,9 @@
 package app.lawnchair.ui.preferences.destinations
 
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,7 +31,9 @@ import app.lawnchair.util.FileAccessState
 import app.lawnchair.util.isGestureNavContractCompatible
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
+import com.android.launcher3.util.MSDLPlayerWrapper
 import com.google.android.msdl.data.model.FeedbackLevel
+import com.google.android.msdl.data.model.MSDLToken
 
 @Composable
 fun ExperimentalFeaturesPreferences(
@@ -139,6 +143,9 @@ fun ExperimentalFeaturesPreferences(
 
         val enableGncAdapter = prefs.enableGnc.getAdapter()
         val vibrationFeedbackLevelAdapter = prefs.vibrationFeedbackLevel.getAdapter()
+        val customVibrationDurationAdapter = prefs2.customVibrationDuration.getAdapter()
+        val msdlPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(context)
+        var lastHapticPreviewAt by remember { mutableLongStateOf(0L) }
 
         PreferenceGroup(
             modifier = Modifier,
@@ -155,7 +162,16 @@ fun ExperimentalFeaturesPreferences(
                 WarningPreference(stringResource(R.string.gesturenavcontract_warning_incompatibility))
             }
             ListPreference(
-                adapter = vibrationFeedbackLevelAdapter,
+                value = vibrationFeedbackLevelAdapter.state.value,
+                onValueChange = { level ->
+                    vibrationFeedbackLevelAdapter.onChange(level)
+                    when (level) {
+                        FeedbackLevel.NO_FEEDBACK.ordinal -> Unit
+                        FeedbackLevel.EXPRESSIVE.ordinal ->
+                            msdlPlayerWrapper.playToken(MSDLToken.TAP_LOW_EMPHASIS)
+                        else -> msdlPlayerWrapper.playToken(MSDLToken.SWIPE_THRESHOLD_INDICATOR)
+                    }
+                },
                 entries = listOf(
                     ListPreferenceEntry(FeedbackLevel.NO_FEEDBACK.ordinal) {
                         stringResource(R.string.vibration_feedback_no_feedback_choice)
@@ -171,6 +187,22 @@ fun ExperimentalFeaturesPreferences(
                     },
                 ),
                 label = stringResource(R.string.vibration_feedback_level_label),
+                hapticFeedbackEnabled = false,
+            )
+            SliderPreference(
+                label = stringResource(R.string.vibration_feedback_duration_label),
+                adapter = customVibrationDurationAdapter,
+                valueRange = 50..1000,
+                step = 50,
+                showUnit = "ms",
+                onValueChange = { durationMs ->
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastHapticPreviewAt >= 100L) {
+                        lastHapticPreviewAt = now
+                        MSDLPlayerWrapper.setCustomFeedbackDurationMs(durationMs)
+                        msdlPlayerWrapper.playToken(MSDLToken.SWIPE_THRESHOLD_INDICATOR)
+                    }
+                },
             )
         }
     }

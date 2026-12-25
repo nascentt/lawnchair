@@ -19,6 +19,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <queries>
+        <provider android:authorities="com.altlimit.applauncher.categorybridge" />
+        <package android:name="com.altlimit.applauncher" />
+    </queries>
+
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -127,6 +132,12 @@
         <activity
             android:name="app.lawnchair.BlankActivity"
             android:theme="@style/Theme.Transparent" />
+
+        <activity
+            android:name="app.lawnchair.applauncher.AppLauncherCategoryActivity"
+            android:exported="false"
+            android:label="@string/applauncher_categories_title"
+            android:theme="@style/Theme.Lawnchair" />
 
         <activity
             android:name="app.lawnchair.smartspace.SmartspacePreferencesShortcut"

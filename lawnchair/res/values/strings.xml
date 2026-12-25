@@ -272,6 +272,7 @@
     <string name="vibration_feedback_minimal_choice">Minimal</string>
     <string name="vibration_feedback_default_choice">Default</string>
     <string name="vibration_feedback_expressive_choice">Expressive</string>
+    <string name="vibration_feedback_duration_label">Vibration duration</string>
 
 
     <string name="recents_lock_unlock">App locking</string>
@@ -677,6 +678,26 @@
     <string name="gesture_handler_open_app_config">Open %1$s</string>
     <string name="gesture_handler_open_app_drawer">Open app drawer</string>
     <string name="gesture_handler_open_app_search">Open app search</string>
+    <string name="gesture_handler_applauncher_categories">Open AppLauncher+ categories</string>
+    <string name="applauncher_categories_title">Categories</string>
+    <string name="applauncher_categories_apps">Apps</string>
+    <string name="applauncher_categories_games">Games</string>
+    <string name="applauncher_categories_no_games">No game categories found</string>
+    <string name="applauncher_categories_back">Back</string>
+    <string name="applauncher_categories_refresh">Refresh</string>
+    <string name="applauncher_categories_search">Search apps in this category</string>
+    <plurals name="applauncher_categories_app_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <string name="applauncher_categories_empty">No categories found. Make sure AppLauncher+ has finished categorizing apps.</string>
+    <string name="applauncher_categories_no_apps">No matching apps</string>
+    <string name="applauncher_categories_required">AppLauncher+ is required for automatic categories. Install AppLauncher+ and tap Retry.</string>
+    <string name="applauncher_categories_get_app">Get AppLauncher+</string>
+    <string name="applauncher_categories_access_disabled">AppLauncher+ is installed, but “Allow other apps to read categories” is off. Turn it on in AppLauncher+ Settings, then tap Retry.</string>
+    <string name="applauncher_categories_unavailable">AppLauncher+ category data is unavailable. Make sure it has finished categorizing apps, then tap Retry.</string>
+    <string name="applauncher_categories_open_app">Open AppLauncher+</string>
+    <string name="applauncher_categories_retry">Retry</string>
     <string name="gesture_handler_open_search">Open search</string>
     <string name="gesture_handler_open_assistant">Open assistant</string>
 

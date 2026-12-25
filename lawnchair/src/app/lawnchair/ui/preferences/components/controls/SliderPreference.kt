@@ -67,6 +67,7 @@ fun SliderPreference(
     showAsPercentage: Boolean = false,
     showUnit: String = "",
     enabled: Boolean = true,
+    onValueChange: ((Int) -> Unit)? = null,
 ) {
     val transformedAdapter = rememberTransformAdapter(
         adapter = adapter,
@@ -83,6 +84,7 @@ fun SliderPreference(
         showAsPercentage = showAsPercentage,
         showUnit = showUnit,
         enabled = enabled,
+        onValueChange = onValueChange?.let { callback -> { value -> callback(value.roundToInt()) } },
     )
 }
 
@@ -96,6 +98,7 @@ fun SliderPreference(
     showAsPercentage: Boolean = false,
     showUnit: String = "",
     enabled: Boolean = true,
+    onValueChange: ((Float) -> Unit)? = null,
 ) {
     var adapterValue by adapter
 
@@ -111,6 +114,7 @@ fun SliderPreference(
         showAsPercentage = showAsPercentage,
         showUnit = showUnit,
         enabled = enabled,
+        onSliderValueChange = onValueChange,
     )
 }
 
@@ -125,6 +129,7 @@ private fun SliderPreference(
     showAsPercentage: Boolean = false,
     showUnit: String = "",
     enabled: Boolean = true,
+    onSliderValueChange: ((Float) -> Unit)? = null,
 ) {
     var sliderValue by remember { mutableFloatStateOf(value) }
     var thresholdReached by remember { mutableStateOf<SliderThreshold?>(null) }
@@ -179,38 +184,46 @@ private fun SliderPreference(
                 value = sliderValue,
                 onValueChange = { newValue ->
                     sliderValue = newValue
-                    val threshold = when {
-                        newValue <= valueRange.start -> SliderThreshold.START
-                        newValue >= valueRange.endInclusive -> SliderThreshold.END
-                        else -> null
-                    }
-                    if (threshold != null) {
-                        if (threshold != thresholdReached) {
-                            thresholdReached = threshold
-                            mMSDLPlayerWrapper.playToken(
-                                MSDLToken.DRAG_THRESHOLD_INDICATOR_LIMIT,
-                            )
-                        }
-                    } else {
+                    if (onSliderValueChange != null) {
                         thresholdReached = null
-                        val range = valueRange.endInclusive - valueRange.start
-                        val scale = if (range == 0f) {
-                            1f
-                        } else {
-                            ((newValue - valueRange.start) / range).coerceIn(0f, 1f)
+                        onSliderValueChange(newValue)
+                    } else {
+                        val threshold = when {
+                            newValue <= valueRange.start -> SliderThreshold.START
+                            newValue >= valueRange.endInclusive -> SliderThreshold.END
+                            else -> null
                         }
-                        if (Utilities.ATLEAST_S) {
-                            playScaledSliderHaptic(
-                                mMSDLPlayerWrapper,
-                                getAppropriateHaptic,
-                                scale,
-                            )
+                        if (threshold != null) {
+                            if (threshold != thresholdReached) {
+                                thresholdReached = threshold
+                                mMSDLPlayerWrapper.playToken(
+                                    MSDLToken.DRAG_THRESHOLD_INDICATOR_LIMIT,
+                                )
+                            }
                         } else {
-                            mMSDLPlayerWrapper.playToken(getAppropriateHaptic)
+                            thresholdReached = null
+                            val range = valueRange.endInclusive - valueRange.start
+                            val scale = if (range == 0f) {
+                                1f
+                            } else {
+                                ((newValue - valueRange.start) / range).coerceIn(0f, 1f)
+                            }
+                            if (Utilities.ATLEAST_S) {
+                                playScaledSliderHaptic(
+                                    mMSDLPlayerWrapper,
+                                    getAppropriateHaptic,
+                                    scale,
+                                )
+                            } else {
+                                mMSDLPlayerWrapper.playToken(getAppropriateHaptic)
+                            }
                         }
                     }
                 },
-                onValueChangeFinished = { onValueChangeFinished(sliderValue) },
+                onValueChangeFinished = {
+                    onValueChangeFinished(sliderValue)
+                    onSliderValueChange?.invoke(sliderValue)
+                },
                 valueRange = valueRange,
                 steps = getSteps(valueRange, step),
                 modifier = Modifier
