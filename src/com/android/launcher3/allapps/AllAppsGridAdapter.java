@@ -55,6 +55,9 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
     public static final String TAG = "AppsGridAdapter";
     private final AppsGridLayoutManager mGridLayoutMgr;
     private final CopyOnWriteArrayList<OnLayoutCompletedListener> mOnLayoutCompletedListeners = new CopyOnWriteArrayList<>();
+    private boolean mHorizontalPagedMode;
+    private int mRowsPerPage = 1;
+    private int mPageCellWidthPx;
 
     /**
      * Listener for
@@ -102,6 +105,80 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
         return lm.getSpanSizeLookup().getSpanIndex(adapterIndex, lm.getSpanCount());
     }
 
+    /** Enables the optional Lawnchair horizontal, page-snapping app drawer layout. */
+    public void setHorizontalPagedMode(boolean enabled) {
+        mHorizontalPagedMode = enabled;
+        if (enabled) {
+            mRowsPerPage = Math.max(1,
+                    mActivityContext.getDeviceProfile().getMaxAllAppsRowCount());
+        }
+        updateLayoutManager();
+    }
+
+    /** Updates the measured page grid after the drawer RecyclerView is laid out. */
+    public void setHorizontalPageDimensions(int rows, int cellWidthPx) {
+        if (!mHorizontalPagedMode) {
+            return;
+        }
+        mRowsPerPage = Math.max(1, rows);
+        mPageCellWidthPx = Math.max(1, cellWidthPx);
+        updateLayoutManager();
+    }
+
+    public int getAppsPerRow() {
+        return mAppsPerRow;
+    }
+
+    public void applyHorizontalPageItemWidth(View itemView, int viewType) {
+        if (!mHorizontalPagedMode) {
+            return;
+        }
+        ViewGroup.LayoutParams params = itemView.getLayoutParams();
+        if (params == null) {
+            return;
+        }
+        if (isIconViewType(viewType) || viewType == VIEW_TYPE_BOTTOM_VIEW_TO_SCROLL_TO) {
+            params.width = mPageCellWidthPx > 0
+                    ? mPageCellWidthPx : ViewGroup.LayoutParams.WRAP_CONTENT;
+        } else {
+            params.width = ViewGroup.LayoutParams.MATCH_PARENT;
+        }
+        itemView.setLayoutParams(params);
+        if (viewType == VIEW_TYPE_BOTTOM_VIEW_TO_SCROLL_TO) {
+            itemView.setVisibility(View.GONE);
+        }
+    }
+
+    private void updateLayoutManager() {
+        if (mHorizontalPagedMode) {
+            mGridLayoutMgr.setOrientation(RecyclerView.HORIZONTAL);
+            mGridLayoutMgr.setSpanCount(Math.max(1, mRowsPerPage));
+        } else {
+            mGridLayoutMgr.setOrientation(RecyclerView.VERTICAL);
+            int totalSpans = mAppsPerRow;
+            for (int itemPerRow : mAdapterProvider.getSupportedItemsPerRowArray()) {
+                if (totalSpans % itemPerRow != 0) {
+                    totalSpans *= itemPerRow;
+                }
+            }
+            mGridLayoutMgr.setSpanCount(totalSpans);
+        }
+        mGridLayoutMgr.getSpanSizeLookup().invalidateSpanIndexCache();
+    }
+
+    @Override
+    public ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+        ViewHolder holder = super.onCreateViewHolder(parent, viewType);
+        applyHorizontalPageItemWidth(holder.itemView, viewType);
+        return holder;
+    }
+
+    @Override
+    public void onBindViewHolder(ViewHolder holder, int position) {
+        super.onBindViewHolder(holder, position);
+        applyHorizontalPageItemWidth(holder.itemView, holder.getItemViewType());
+    }
+
     /**
      * A subclass of GridLayoutManager that overrides accessibility values during
      * app search.
@@ -122,29 +199,38 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
             final AccessibilityRecordCompat record = AccessibilityEventCompat
                     .asRecord(event);
             record.setItemCount(mApps.getNumFilteredApps());
-            record.setFromIndex(Math.max(0,
-                    record.getFromIndex() - getRowsNotForAccessibility(record.getFromIndex())));
-            record.setToIndex(Math.max(0,
-                    record.getToIndex() - getRowsNotForAccessibility(record.getToIndex())));
+            if (!mHorizontalPagedMode) {
+                record.setFromIndex(Math.max(0,
+                        record.getFromIndex() - getRowsNotForAccessibility(record.getFromIndex())));
+                record.setToIndex(Math.max(0,
+                        record.getToIndex() - getRowsNotForAccessibility(record.getToIndex())));
+            }
         }
 
         @Override
         public int getRowCountForAccessibility(RecyclerView.Recycler recycler,
                 RecyclerView.State state) {
-            return super.getRowCountForAccessibility(recycler, state) -
-                    getRowsNotForAccessibility(mApps.getAdapterItems().size() - 1);
+            return mHorizontalPagedMode
+                    ? mRowsPerPage
+                    : super.getRowCountForAccessibility(recycler, state)
+                            - getRowsNotForAccessibility(mApps.getAdapterItems().size() - 1);
         }
 
         @Override
         public int getColumnCountForAccessibility(RecyclerView.Recycler recycler,
                 RecyclerView.State state) {
-            return mAppsPerRow;
+            return mHorizontalPagedMode
+                    ? (int) Math.ceil((double) mApps.getAdapterItems().size() / mRowsPerPage)
+                    : mAppsPerRow;
         }
 
         @Override
         public void onInitializeAccessibilityNodeInfoForItem(RecyclerView.Recycler recycler,
                 RecyclerView.State state, View host, AccessibilityNodeInfoCompat info) {
             super.onInitializeAccessibilityNodeInfoForItem(recycler, state, host, info);
+            if (mHorizontalPagedMode) {
+                return;
+            }
 
             ViewGroup.LayoutParams lp = host.getLayoutParams();
             AccessibilityNodeInfoCompat.CollectionItemInfoCompat cic = info.getCollectionItemInfo();
@@ -200,13 +286,7 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
     @Override
     public void setAppsPerRow(int appsPerRow) {
         mAppsPerRow = appsPerRow;
-        int totalSpans = mAppsPerRow;
-        for (int itemPerRow : mAdapterProvider.getSupportedItemsPerRowArray()) {
-            if (totalSpans % itemPerRow != 0) {
-                totalSpans *= itemPerRow;
-            }
-        }
-        mGridLayoutMgr.setSpanCount(totalSpans);
+        updateLayoutManager();
     }
 
     /**
@@ -228,7 +308,12 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
             }
             int viewType = items.get(position).viewType;
             if (isIconViewType(viewType)) {
-                return totalSpans / mAppsPerRow;
+                return mHorizontalPagedMode ? 1 : totalSpans / mAppsPerRow;
+            } else if (mHorizontalPagedMode
+                    && viewType == VIEW_TYPE_BOTTOM_VIEW_TO_SCROLL_TO) {
+                return 1;
+            } else if (mHorizontalPagedMode) {
+                return totalSpans;
             } else {
                 if (mAdapterProvider.isViewSupported(viewType)) {
                     return totalSpans / mAdapterProvider.getItemsPerRow(viewType, mAppsPerRow);

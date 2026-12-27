@@ -939,11 +939,28 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         if (!mForceHideDot && (hasDot() || mDotParams.scale > 0)) {
             getIconBounds(mDotParams.iconBounds);
             Utilities.scaleRectAboutCenter(mDotParams.iconBounds, ICON_VISIBLE_AREA_FACTOR);
+
+            int badgePosition = PreferenceCacheExtensionsKt.firstCached(
+                    pref2.getNotificationBadgePosition());
+            mDotParams.leftAlign = badgePosition == 1 || badgePosition == 3;
+            if (badgePosition >= 2) {
+                mDotParams.iconBounds.set(
+                        mDotParams.iconBounds.left,
+                        mDotParams.iconBounds.bottom,
+                        mDotParams.iconBounds.right,
+                        mDotParams.iconBounds.top);
+            }
+
+            float originalScale = mDotParams.scale;
+            int badgeSizePercent = PreferenceCacheExtensionsKt.firstCached(
+                    pref2.getNotificationBadgeSize());
+            mDotParams.scale = originalScale * badgeSizePercent / 100f;
             final int scrollX = getScrollX();
             final int scrollY = getScrollY();
             canvas.translate(scrollX, scrollY);
             mDotRenderer.draw(canvas, mDotParams, mDotInfo == null ? -1 : mDotInfo.getNotificationCount());
             canvas.translate(-scrollX, -scrollY);
+            mDotParams.scale = originalScale;
         }
     }
 

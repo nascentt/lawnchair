@@ -464,7 +464,7 @@ public abstract class LauncherState implements BaseState<LauncherState> {
     /** Called when predictive back gesture is started. */
     public void onBackStarted(Launcher launcher) {
         StateManager<LauncherState, Launcher> lsm = launcher.getStateManager();
-        LauncherState toState = lsm.getLastState();
+        LauncherState toState = this == ALL_APPS ? NORMAL : lsm.getLastState();
         lsm.onBackStarted(toState);
     }
 
@@ -477,7 +477,7 @@ public abstract class LauncherState implements BaseState<LauncherState> {
     public void onBackInvoked(Launcher launcher) {
         if (this != NORMAL) {
             StateManager<LauncherState, Launcher> lsm = launcher.getStateManager();
-            LauncherState lastState = lsm.getLastState();
+            LauncherState lastState = this == ALL_APPS ? NORMAL : lsm.getLastState();
             lsm.goToState(lastState, forEndCallback(this::onBackAnimationCompleted));
         }
     }
@@ -494,7 +494,7 @@ public abstract class LauncherState implements BaseState<LauncherState> {
     public void onBackPressed(Launcher launcher) {
         if (this != NORMAL) {
             StateManager<LauncherState, Launcher> lsm = launcher.getStateManager();
-            LauncherState lastState = lsm.getLastState();
+            LauncherState lastState = this == ALL_APPS ? NORMAL : lsm.getLastState();
             lsm.goToState(lastState);
         }
     }

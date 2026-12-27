@@ -40,6 +40,7 @@ import app.lawnchair.ui.preferences.components.colorpreference.ColorContrastWarn
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
+import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.controls.WarningPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
@@ -179,16 +180,45 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
         val dotColor = prefs2.notificationDotColor.asState().value
         val dotTextColor = prefs2.notificationDotTextColor.asState().value
 
-        PreferenceGroup(heading = stringResource(id = R.string.notification_dots)) {
+        PreferenceGroup(heading = stringResource(id = R.string.notification_badges)) {
             NotificationDotsPreference(enabled = notificationEnabled, serviceEnabled = serviceEnabled)
             val canDisplayNotificationDot = notificationEnabled && serviceEnabled
             ExpandAndShrink(visible = canDisplayNotificationDot) {
                 ColorPreference(preference = prefs2.notificationDotColor)
             }
             ExpandAndShrink(visible = canDisplayNotificationDot) {
-                SwitchPreference(
+                ListPreference(
                     adapter = showNotificationCountAdapter,
-                    label = stringResource(id = R.string.show_notification_count),
+                    label = stringResource(R.string.notification_badge_style),
+                    entries = remember {
+                        listOf(
+                            ListPreferenceEntry(false) { stringResource(R.string.notification_badge_dots) },
+                            ListPreferenceEntry(true) { stringResource(R.string.notification_badge_numeric_dots) },
+                        )
+                    },
+                )
+            }
+            ExpandAndShrink(visible = canDisplayNotificationDot) {
+                ListPreference(
+                    adapter = prefs2.notificationBadgePosition.getAdapter(),
+                    label = stringResource(R.string.notification_badge_position),
+                    entries = remember {
+                        listOf(
+                            ListPreferenceEntry(0) { stringResource(R.string.notification_badge_top_right) },
+                            ListPreferenceEntry(1) { stringResource(R.string.notification_badge_top_left) },
+                            ListPreferenceEntry(2) { stringResource(R.string.notification_badge_bottom_right) },
+                            ListPreferenceEntry(3) { stringResource(R.string.notification_badge_bottom_left) },
+                        )
+                    },
+                )
+            }
+            ExpandAndShrink(visible = canDisplayNotificationDot) {
+                SliderPreference(
+                    adapter = prefs2.notificationBadgeSize.getAdapter(),
+                    label = stringResource(R.string.notification_badge_size),
+                    valueRange = 70..150,
+                    step = 10,
+                    showUnit = "%",
                 )
             }
             ExpandAndShrink(visible = canDisplayNotificationDot && showNotificationCount) {

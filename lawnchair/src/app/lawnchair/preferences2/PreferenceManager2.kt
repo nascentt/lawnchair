@@ -69,6 +69,7 @@ import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.graphics.ThemeManager as L3ThemeManager
 import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.DaggerSingletonObject
+import com.android.launcher3.util.MSDLPlayerWrapper
 import com.android.launcher3.util.DynamicResource
 import com.android.launcher3.util.SafeCloseable
 import com.patrykmichalik.opto.core.PreferenceManager
@@ -294,6 +295,18 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = ColorOption.fromString(context.getString(R.string.config_default_notification_dot_text_color)),
     )
 
+    val notificationBadgePosition = preference(
+        key = intPreferencesKey(name = "notification_badge_position"),
+        defaultValue = 0, // Top right, matching the system default.
+        onSet = { reloadHelper.reloadGrid() },
+    )
+
+    val notificationBadgeSize = preference(
+        key = intPreferencesKey(name = "notification_badge_size"),
+        defaultValue = 100,
+        onSet = { reloadHelper.reloadGrid() },
+    )
+
     val folderColor = preference(
         key = stringPreferencesKey(name = "folder_color"),
         parse = ColorOption::fromString,
@@ -467,6 +480,11 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = context.resources.getBoolean(R.bool.config_default_app_drawer_haptic_feedback),
     )
 
+    val customVibrationDuration = preference(
+        key = intPreferencesKey(name = "gesture_haptic_duration_ms"),
+        defaultValue = 100,
+    )
+
     val hiddenAppsInSearch = preference(
         key = stringPreferencesKey(name = "hidden_apps_in_search"),
         defaultValue = HiddenAppsInSearch.NEVER,
@@ -605,6 +623,12 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.reloadGrid() },
     )
 
+    val workspaceScrollEffect = preference(
+        key = intPreferencesKey(name = "workspace_scroll_effect"),
+        defaultValue = 0,
+        onSet = { reloadHelper.reloadGrid() },
+    )
+
     val widgetPaddingFactor = preference(
         key = floatPreferencesKey(name = "widget_padding_factor"),
         defaultValue = resourceProvider.getFloat(R.dimen.config_default_widget_padding_factor),
@@ -719,6 +743,18 @@ class PreferenceManager2 @Inject constructor(
     val showComponentNames = preference(
         key = booleanPreferencesKey(name = "show_component_names"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_show_component_names),
+    )
+
+    val horizontalPagedAppDrawer = preference(
+        key = booleanPreferencesKey(name = "horizontal_paged_app_drawer"),
+        defaultValue = false,
+        onSet = { reloadHelper.recreate() },
+    )
+
+    val drawerCategorySource = preference(
+        key = stringPreferencesKey(name = "drawer_category_source"),
+        defaultValue = "flowerpot",
+        onSet = { reloadHelper.reloadGrid() },
     )
 
     val drawerColumns = idpPreference(
@@ -911,6 +947,11 @@ class PreferenceManager2 @Inject constructor(
     init {
         preferencesDataStore.data
             .onEach { cachedPreferences = it }
+            .launchIn(scope)
+
+        customVibrationDuration.get()
+            .distinctUntilChanged()
+            .onEach { MSDLPlayerWrapper.setCustomFeedbackDurationMs(it) }
             .launchIn(scope)
 
         initializeIconShape(iconShape.firstCached(this))

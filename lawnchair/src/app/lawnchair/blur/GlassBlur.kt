@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import app.lawnchair.LawnchairApp
+import app.lawnchair.preferences.BasePreferenceManager
+import app.lawnchair.preferences.PrefEntry
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
@@ -179,11 +181,13 @@ fun PreferenceManager.glassConfigFor(surface: GlassSurface): GlassBlurConfig? {
     )
 }
 
+private fun <T> BasePreferenceManager.BasePref<T>.asPrefEntry(): PrefEntry<T> = this
+
 /** Compose lookup. Reads through the preference adapters so the UI updates when a setting changes. */
 @Composable
 fun rememberGlassConfig(surface: GlassSurface): GlassBlurConfig? {
     val prefs = preferenceManager()
-    val enabled = prefs.glassBlurEnabled.getAdapter().state.value
+    val enabled = prefs.glassBlurEnabled.asPrefEntry().getAdapter().state.value
     val surfaceEnabled = when (surface) {
         GlassSurface.SHEETS -> prefs.glassSurfaceSheets
         GlassSurface.FOLDERS -> prefs.glassSurfaceFolders
@@ -193,12 +197,12 @@ fun rememberGlassConfig(surface: GlassSurface): GlassBlurConfig? {
         GlassSurface.POPUPS -> prefs.glassSurfacePopups
         GlassSurface.WIDGETS -> prefs.glassSurfaceWidgets
         GlassSurface.WALLPAPER -> prefs.glassSurfaceWallpaper
-    }.getAdapter().state.value
-    val radius = prefs.glassBlurRadius.getAdapter().state.value
-    val maxOpacity = prefs.glassMaxOpacity.getAdapter().state.value
-    val style = prefs.glassBlurStyle.getAdapter().state.value
-    val textureOn = prefs.glassTextureEnabled.getAdapter().state.value
-    val texture = prefs.glassTextureIntensity.getAdapter().state.value
+    }.asPrefEntry().getAdapter().state.value
+    val radius = prefs.glassBlurRadius.asPrefEntry().getAdapter().state.value
+    val maxOpacity = prefs.glassMaxOpacity.asPrefEntry().getAdapter().state.value
+    val style = prefs.glassBlurStyle.asPrefEntry().getAdapter().state.value
+    val textureOn = prefs.glassTextureEnabled.asPrefEntry().getAdapter().state.value
+    val texture = prefs.glassTextureIntensity.asPrefEntry().getAdapter().state.value
     if (!isGlassSupported(surface) || !enabled || !surfaceEnabled) return null
     return GlassBlurConfig(
         radiusDp = radius,

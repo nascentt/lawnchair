@@ -16,6 +16,9 @@
 
 package app.lawnchair.ui.preferences.destinations
 
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,12 +27,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,9 +54,12 @@ import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.AppDrawerHapticFeedbackPreference
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
+import app.lawnchair.ui.preferences.components.controls.ListPreference
+import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
-import app.lawnchair.ui.preferences.components.controls.SwitchPreferenceWithPreview
+import app.lawnchair.ui.preferences.components.controls.SwitchPreferencePreviewCard
+import app.lawnchair.ui.preferences.components.layout.PreferenceGroupHeading
 import app.lawnchair.ui.preferences.components.controls.WarningPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
@@ -54,6 +68,37 @@ import app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps
 import app.lawnchair.ui.preferences.navigation.Predictions
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private enum class AppLauncherSourceAvailability {
+    CHECKING,
+    AVAILABLE,
+    NOT_INSTALLED,
+    DATA_SHARING_UNAVAILABLE,
+}
+
+private suspend fun checkAppLauncherSource(context: Context): AppLauncherSourceAvailability =
+    withContext(Dispatchers.IO) {
+        try {
+            context.packageManager.getApplicationInfo(APPLAUNCHER_PACKAGE, 0)
+            val cursor = context.contentResolver.query(APPLAUNCHER_CATEGORIES_URI, null, null, null, null)
+                ?: return@withContext AppLauncherSourceAvailability.DATA_SHARING_UNAVAILABLE
+            cursor.close()
+            AppLauncherSourceAvailability.AVAILABLE
+        } catch (_: PackageManager.NameNotFoundException) {
+            AppLauncherSourceAvailability.NOT_INSTALLED
+        } catch (_: SecurityException) {
+            AppLauncherSourceAvailability.DATA_SHARING_UNAVAILABLE
+        } catch (_: Exception) {
+            AppLauncherSourceAvailability.DATA_SHARING_UNAVAILABLE
+        }
+    }
+
+private const val APPLAUNCHER_PACKAGE = "com.altlimit.applauncher"
+private val APPLAUNCHER_CATEGORIES_URI = Uri.parse(
+    "content://com.altlimit.applauncher.categorybridge/categories",
+)
 
 object AppDrawerRoutes {
     const val HIDDEN_APPS = "hiddenApps"
@@ -74,11 +119,50 @@ fun AppDrawerPreferences(
         backArrowVisible = !LocalIsExpandedScreen.current,
         modifier = modifier,
     ) {
-        val drawerListAdapter = prefs.drawerList.getAdapter()
+        val drawerLayoutAdapter = prefs.drawerLayout.getAdapter()
+        val drawerLayout = drawerLayoutAdapter.state.value
+        val categorySourceAdapter = prefs2.drawerCategorySource.getAdapter()
+        var appLauncherAvailability by remember {
+            mutableStateOf(AppLauncherSourceAvailability.CHECKING)
+        }
+        LaunchedEffect(context) {
+            appLauncherAvailability = checkAppLauncherSource(context)
+        }
         Column {
-            DrawerLayoutPreference(drawerListAdapter)
-            ExpandAndShrink(visible = drawerListAdapter.state.value) {
+            DrawerLayoutSelector(adapter = drawerLayoutAdapter)
+            ExpandAndShrink(visible = drawerLayout == "caddy") {
                 AppDrawerFolderPreferenceItem()
+            }
+            ExpandAndShrink(visible = drawerLayout != "standard") {
+                PreferenceGroup {
+                    ListPreference(
+                        adapter = categorySourceAdapter,
+                        label = stringResource(R.string.drawer_category_source),
+                        entries = listOf(
+                            ListPreferenceEntry("flowerpot") {
+                                stringResource(R.string.drawer_category_source_flowerpot)
+                            },
+                            ListPreferenceEntry(
+                                "applauncher",
+                                enabled = appLauncherAvailability == AppLauncherSourceAvailability.AVAILABLE,
+                            ) {
+                                stringResource(R.string.drawer_category_source_applauncher)
+                            },
+                        ),
+                    )
+                    when (appLauncherAvailability) {
+                        AppLauncherSourceAvailability.AVAILABLE -> Unit
+                        AppLauncherSourceAvailability.CHECKING -> WarningPreference(
+                            text = stringResource(R.string.drawer_category_source_applauncher_checking),
+                        )
+                        AppLauncherSourceAvailability.NOT_INSTALLED -> WarningPreference(
+                            text = stringResource(R.string.drawer_category_source_applauncher_unavailable),
+                        )
+                        AppLauncherSourceAvailability.DATA_SHARING_UNAVAILABLE -> WarningPreference(
+                            text = stringResource(R.string.drawer_category_source_applauncher_not_shared),
+                        )
+                    }
+                }
             }
         }
         val hiddenApps = prefs2.hiddenApps.getAdapter().state.value
@@ -115,6 +199,10 @@ fun AppDrawerPreferences(
             )
         }
         PreferenceGroup(heading = stringResource(id = R.string.grid)) {
+            SwitchPreference(
+                label = stringResource(id = R.string.horizontal_paged_app_drawer),
+                adapter = prefs2.horizontalPagedAppDrawer.getAdapter(),
+            )
             val drawerColumnsAdapter = prefs2.drawerColumns.getAdapter()
             val drawerColumnsUnfoldedAdapter = prefs2.drawerColumnsUnfolded.getAdapter()
             if (isFoldable) {
@@ -215,78 +303,94 @@ fun AppDrawerPreferences(
 }
 
 @Composable
-private fun DrawerLayoutPreference(drawerListAdapter: PreferenceAdapter<Boolean>) {
-    SwitchPreferenceWithPreview(
-        label = stringResource(id = R.string.layout),
-        checked = !drawerListAdapter.state.value,
-        onCheckedChange = { drawerListAdapter.onChange(!it) },
-        disabledLabel = stringResource(id = R.string.feed_default),
-        disabledContent = {
-            Box(
-                modifier = Modifier
-                    .height(24.dp)
-                    .fillMaxWidth(0.8f)
-                    .background(
-                        MaterialTheme.colorScheme.surfaceVariant,
-                        RoundedCornerShape(16.dp),
-                    ),
-            )
+private fun DrawerLayoutSelector(adapter: PreferenceAdapter<String>) {
+    val selectedLayout = adapter.state.value
+    PreferenceGroupHeading(stringResource(R.string.layout))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        listOf(
+            "standard" to R.string.drawer_layout_standard,
+            "caddy" to R.string.caddy_beta,
+            "categories" to R.string.drawer_layout_categories,
+        ).forEach { (layout, label) ->
+            SwitchPreferencePreviewCard(
+                label = stringResource(label),
+                isSelected = selectedLayout == layout,
+                onClick = { adapter.onChange(layout) },
+            ) {
+                DrawerLayoutPreview(layout)
+            }
+        }
+    }
+}
 
-            Column(modifier = Modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(
-                    modifier = Modifier,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    repeat(4) {
+@Composable
+private fun DrawerLayoutPreview(layout: String) {
+    val previewColor = MaterialTheme.colorScheme.surfaceVariant
+    Box(
+        modifier = Modifier
+            .height(24.dp)
+            .fillMaxWidth(0.8f)
+            .background(previewColor, RoundedCornerShape(16.dp)),
+    )
+    when (layout) {
+        "standard" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(4) { PreviewAppIcon(size = 20.dp) }
+        }
+        "caddy" -> Row(horizontalArrangement = Arrangement.SpaceBetween) {
+            repeat(2) {
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    repeat(2) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            repeat(2) { PreviewAppIcon(size = 16.dp) }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+            }
+        }
+        else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                repeat(3) {
+                    Column(
+                        modifier = Modifier
+                            .background(previewColor.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                            .padding(5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            PreviewAppIcon(size = 12.dp)
+                            PreviewAppIcon(size = 12.dp)
+                        }
                         Box(
-                            modifier = Modifier
-                                .size(20.dp)
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                    CircleShape,
-                                ),
+                            Modifier
+                                .width(25.dp)
+                                .height(4.dp)
+                                .background(previewColor, RoundedCornerShape(3.dp)),
                         )
                     }
                 }
             }
-        },
-        enabledLabel = stringResource(id = R.string.caddy_beta),
-        enabledContent = {
-            Box(
-                modifier = Modifier
-                    .height(24.dp)
-                    .fillMaxWidth(0.8f)
-                    .background(
-                        MaterialTheme.colorScheme.surfaceVariant,
-                        RoundedCornerShape(16.dp),
-                    ),
-            )
-            Row(modifier = Modifier, horizontalArrangement = Arrangement.SpaceBetween) {
-                repeat(2) {
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier) {
-                        repeat(2) {
-                            Row(
-                                modifier = Modifier,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                repeat(2) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .background(
-                                                MaterialTheme.colorScheme.surfaceVariant,
-                                                CircleShape,
-                                            ),
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                repeat(5) { PreviewAppIcon(size = 13.dp) }
             }
-        },
+        }
+    }
+}
+
+@Composable
+private fun PreviewAppIcon(size: androidx.compose.ui.unit.Dp = 18.dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
     )
 }

@@ -116,6 +116,7 @@ import java.util.stream.Stream;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import static com.topjohnwu.superuser.internal.Utils.context;
 import app.lawnchair.allapps.LawnchairAlphabeticalAppsList;
+import app.lawnchair.allapps.CategoriesDrawerOverlay;
 import app.lawnchair.font.FontManager;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
@@ -219,6 +220,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     private final PreferenceManager2 pref2;
     private final PreferenceManager pref;
+    private boolean mHorizontalPagedDrawer;
+    private androidx.compose.ui.platform.ComposeView mCategoriesDrawerOverlay;
+    private int mSavedHeaderVisibility = VISIBLE;
+    private int mSavedFastScrollerVisibility = VISIBLE;
+    private int mSavedSearchVisibility = VISIBLE;
 
     // LC-Note: Allapps cache colour
     private int mCachedBottomSheetBgColor;
@@ -294,7 +300,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      *   onFinishInflate -> onPostCreate
      */
     protected void initContent() {
-        showFastScroller = PreferenceCacheExtensionsKt.firstCached(pref2.getShowScrollbar());
+        mHorizontalPagedDrawer = PreferenceCacheExtensionsKt.firstCached(
+                pref2.getHorizontalPagedAppDrawer());
+        showFastScroller = !mHorizontalPagedDrawer
+                && PreferenceCacheExtensionsKt.firstCached(pref2.getShowScrollbar());
 
         mMainAdapterProvider = mSearchUiDelegate.createMainAdapterProvider();
 
@@ -320,7 +329,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mFastScroller.setPopupView(findViewById(R.id.fast_scroller_popup));
         mFastScroller.setVisibility(showFastScroller ? VISIBLE : INVISIBLE);
         mFastScrollLetterLayout = findViewById(R.id.scroll_letter_layout);
-        setClipChildren(false);
+        if (mHorizontalPagedDrawer) {
+            mFastScrollLetterLayout.setVisibility(GONE);
+        }
+        setClipChildren(!mHorizontalPagedDrawer);
 
         mSearchContainer = inflateSearchBar();
         if (!isSearchBarFloating()) {
@@ -346,6 +358,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mAH.get(SEARCH).setup(mSearchRecyclerView,
                 /* Filter out A-Z apps */ itemInfo -> false);
         rebindAdapters(true /* force */);
+        setupCategoriesDrawer();
         float cornerRadius = Themes.getDialogCornerRadius(getContext());
         mBottomSheetCornerRadii = new float[]{
                 cornerRadius,
@@ -372,6 +385,40 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
         updateBackgroundVisibility(mActivityContext.getDeviceProfile());
         mSearchUiManager.initializeSearch(this);
+    }
+
+    private void setupCategoriesDrawer() {
+        mSavedHeaderVisibility = mHeader.getVisibility();
+        mSavedFastScrollerVisibility = mFastScroller.getVisibility();
+        mSavedSearchVisibility = mSearchContainer.getVisibility();
+        mCategoriesDrawerOverlay = CategoriesDrawerOverlay.create(
+                getContext(), Arrays.asList(mAllAppsStore.getApps()),
+                PreferenceCacheExtensionsKt.firstCached(pref2.getDrawerCategorySource()));
+        addView(mCategoriesDrawerOverlay, new RelativeLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        pref.getDrawerLayout().subscribeValues(this,
+                value -> updateCategoriesDrawerVisibility("categories".equals(value)));
+    }
+
+    public boolean canHandleCategoriesBack() {
+        return CategoriesDrawerOverlay.canHandleBack(mCategoriesDrawerOverlay);
+    }
+
+    public boolean handleCategoriesBack() {
+        return CategoriesDrawerOverlay.handleBack(mCategoriesDrawerOverlay);
+    }
+
+    private void updateCategoriesDrawerVisibility(boolean enabled) {
+        if (mCategoriesDrawerOverlay == null) return;
+        mCategoriesDrawerOverlay.setVisibility(enabled ? VISIBLE : GONE);
+        mHeader.setVisibility(enabled ? GONE : mSavedHeaderVisibility);
+        mFastScroller.setVisibility(enabled ? GONE : mSavedFastScrollerVisibility);
+        mSearchContainer.setVisibility(enabled ? GONE : mSavedSearchVisibility);
+        if (mViewPager != null) {
+            mViewPager.setVisibility(enabled ? GONE : VISIBLE);
+        } else if (mAH.get(AdapterHolder.MAIN).mRecyclerView != null) {
+            mAH.get(AdapterHolder.MAIN).mRecyclerView.setVisibility(enabled ? GONE : VISIBLE);
+        }
     }
 
     @Override
@@ -480,7 +527,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             return;
         }
         mSearchExitInProgress = !goingToSearch;
-        mFastScroller.setVisibility(goingToSearch ? INVISIBLE : VISIBLE);
+        mFastScroller.setVisibility(
+                goingToSearch || mHorizontalPagedDrawer ? INVISIBLE : VISIBLE);
         if (goingToSearch) {
             // Fade out the button to pause work apps.
             mWorkManager.onActivePageChanged(SEARCH);
@@ -805,6 +853,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         addView(rvContainer, index);
         if (showTabs) {
             mViewPager = (AllAppsPagedView) rvContainer;
+            mViewPager.setAppPagesMode(mHorizontalPagedDrawer);
             mViewPager.initParentViews(this);
             mViewPager.getPageIndicator().setOnActivePageChangedListener(this);
             mViewPager.setOutlineProvider(new ViewOutlineProvider() {
@@ -1250,6 +1299,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 .anyMatch(mWorkManager.getItemInfoMatcher());
         mHasPrivateApps = Stream.of(mAllAppsStore.getApps())
                 .anyMatch(mPrivateProfileManager.getItemInfoMatcher());
+        if (mCategoriesDrawerOverlay != null) {
+            CategoriesDrawerOverlay.update(mCategoriesDrawerOverlay,
+                    Arrays.asList(mAllAppsStore.getApps()),
+                    PreferenceCacheExtensionsKt.firstCached(pref2.getDrawerCategorySource()));
+        }
         if (!isSearching()) {
             rebindAdapters();
         }
@@ -1848,8 +1902,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mRecyclerView.bindFastScrollbar(mFastScroller, ALL_APPS_SCROLLER);
             mRecyclerView.setEdgeEffectFactory(createEdgeEffectFactory());
             mRecyclerView.setApps(mAppsList);
+            if (mAdapter instanceof AllAppsGridAdapter) {
+                ((AllAppsGridAdapter<?>) mAdapter).setHorizontalPagedMode(
+                        mHorizontalPagedDrawer && !isSearch());
+            }
             mRecyclerView.setLayoutManager(mLayoutManager);
             mRecyclerView.setAdapter(mAdapter);
+            mRecyclerView.setHorizontalPagedMode(mHorizontalPagedDrawer && !isSearch());
             mRecyclerView.setHasFixedSize(true);
             // No animations will occur when changes occur to the items in this RecyclerView.
             mRecyclerView.setItemAnimator(null);
@@ -1889,8 +1948,14 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 if (isSearchBarFloating()) {
                     bottomOffset += mSearchContainer.getHeight();
                 }
-                mRecyclerView.setPadding(mPadding.left, mPadding.top, mPadding.right,
-                        mPadding.bottom + bottomOffset);
+                int bottomPadding = mPadding.bottom + bottomOffset;
+                if (mHorizontalPagedDrawer && !isSearch()) {
+                    mRecyclerView.setHorizontalPageBasePadding(mPadding.left, mPadding.top,
+                            mPadding.right, bottomPadding);
+                } else {
+                    mRecyclerView.setPadding(mPadding.left, mPadding.top, mPadding.right,
+                            bottomPadding);
+                }
             }
         }
 

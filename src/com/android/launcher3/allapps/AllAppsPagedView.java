@@ -20,6 +20,7 @@ import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCH
 
 import android.content.Context;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 
 import com.android.launcher3.PagedView;
 import com.android.launcher3.views.ActivityContext;
@@ -31,6 +32,8 @@ import com.android.launcher3.workprofile.PersonalWorkPagedView;
  */
 public class AllAppsPagedView extends PersonalWorkPagedView {
 
+    private boolean mAppPagesMode;
+
     public AllAppsPagedView(Context context) {
         this(context, null);
     }
@@ -41,6 +44,16 @@ public class AllAppsPagedView extends PersonalWorkPagedView {
 
     public AllAppsPagedView(Context context, AttributeSet attrs, int defStyle) {
         super(context, attrs, defStyle);
+    }
+
+    /** In app-page mode, horizontal swipes belong to the nested app grid; tabs stay clickable. */
+    public void setAppPagesMode(boolean enabled) {
+        mAppPagesMode = enabled;
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent ev) {
+        return !mAppPagesMode && super.onInterceptTouchEvent(ev);
     }
 
     @Override

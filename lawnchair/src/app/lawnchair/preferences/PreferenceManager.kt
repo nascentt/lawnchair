@@ -35,6 +35,7 @@ import com.android.launcher3.icons.LauncherIcons
 import com.android.launcher3.model.DeviceGridState
 import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.DaggerSingletonObject
+import com.android.launcher3.util.MSDLPlayerWrapper
 import com.android.launcher3.util.DisplayController
 import com.android.launcher3.util.Executors
 import com.android.launcher3.util.SafeCloseable
@@ -210,6 +211,11 @@ class PreferenceManager @Inject constructor(
     val glassSurfaceWallpaper = BoolPref("pref_glassSurfaceWallpaper", false, recreate)
 
     val drawerList = BoolPref("pref_drawerList", true, recreate)
+    val drawerLayout = StringPref(
+        "pref_drawerLayout",
+        if (drawerList.get()) DRAWER_LAYOUT_STANDARD else DRAWER_LAYOUT_CADDY,
+        reloadGrid,
+    )
     val folderApps = BoolPref("pref_hideFolderApps", true, reloadGrid)
     val hideSingleAppFolders = BoolPref("pref_hideSingleAppFolders", true, reloadGrid)
 
@@ -240,11 +246,17 @@ class PreferenceManager @Inject constructor(
 
     private fun normalizeVibrationFeedbackLevel() {
         val storedLevel = vibrationFeedbackLevel.get()
-        val normalizedLevel = storedLevel.toFeedbackLevel().ordinal
+        val normalizedLevel = if (storedLevel == LEGACY_CUSTOM_VIBRATION_FEEDBACK_LEVEL) {
+            FeedbackLevel.EXPRESSIVE.ordinal
+        } else {
+            storedLevel.toFeedbackLevel().ordinal
+        }
         if (storedLevel != normalizedLevel) {
             vibrationFeedbackLevel.set(normalizedLevel)
         }
-        MSDLPlayer.SYSTEM_FEEDBACK_LEVEL = FeedbackLevel.entries[normalizedLevel]
+        val level = FeedbackLevel.entries[normalizedLevel]
+        MSDLPlayer.SYSTEM_FEEDBACK_LEVEL = level
+        MSDLPlayerWrapper.setSystemFeedbackLevel(level)
     }
 
     init {
@@ -264,6 +276,10 @@ class PreferenceManager @Inject constructor(
     }
 
     companion object {
+        const val DRAWER_LAYOUT_STANDARD = "standard"
+        const val DRAWER_LAYOUT_CADDY = "caddy"
+        const val DRAWER_LAYOUT_CATEGORIES = "categories"
+        private val LEGACY_CUSTOM_VIBRATION_FEEDBACK_LEVEL = FeedbackLevel.entries.size
         private const val CURRENT_VERSION = 2
 
         @JvmField

@@ -140,6 +140,48 @@
 
     <string name="caddy_beta">Caddy (beta)</string>
     <string name="caddy">Caddy</string>
+    <string name="drawer_layout_standard">Standard</string>
+    <string name="drawer_layout_caddy">Caddy</string>
+    <string name="drawer_layout_categories">Categories</string>
+    <string name="drawer_category_source">Category source</string>
+    <string name="drawer_category_source_flowerpot">Flowerpot (built-in)</string>
+    <string name="drawer_category_source_applauncher">AppLauncher+ (requires install and category access)</string>
+    <string name="drawer_category_source_applauncher_unavailable">Unavailable: install AppLauncher+ to enable this source.</string>
+    <string name="drawer_category_source_applauncher_not_shared">Unavailable: enable “Allow other apps to read categories” in AppLauncher+ to use this source.</string>
+    <string name="drawer_create_folder_title">Create workspace folder?</string>
+    <string name="drawer_create_folder_action">Create folder</string>
+    <string name="drawer_empty_folder_name">Folder</string>
+    <string name="drawer_categories_folder_name">App Categories</string>
+    <string name="drawer_empty_folder_confirm">Create an empty folder named “%1$s” on the home screen?</string>
+    <string name="drawer_categories_folder_confirm">Create “%1$s” on the home screen with these AppLauncher+ categories?\n\n• %2$s</string>
+    <string name="drawer_categories_folder_unavailable">Could not load AppLauncher+ categories. Install AppLauncher+ and enable category access.</string>
+    <string name="drawer_categories_applauncher_missing">AppLauncher+ is not installed. Install it to use this category source.</string>
+    <string name="drawer_categories_applauncher_access_disabled">AppLauncher+ is installed, but category access is disabled. Enable “Allow other apps to read categories” in AppLauncher+.</string>
+    <string name="drawer_categories_applauncher_unavailable">AppLauncher+ is installed, but its category provider could not be read. Check category access and try again.</string>
+    <string name="drawer_categories_applauncher_no_categories">AppLauncher+ returned no usable categories. Refresh or recategorize its categories, then retry.</string>
+    <string name="drawer_categories_applauncher_no_apps">Categories loaded, but none contain apps installed for this user.</string>
+    <string name="drawer_categories_retry_source">Retry category access</string>
+    <string name="drawer_categories_open_applauncher">Open AppLauncher+</string>
+    <string name="drawer_folder_created">Workspace folder created.</string>
+    <string name="drawer_folder_create_failed">Could not create folder: %1$s</string>
+    <string name="drawer_category_source_applauncher_checking">Checking AppLauncher+ category access…</string>
+    <string name="drawer_categories_apps_filter">Apps</string>
+    <string name="drawer_categories_games_filter">Games</string>
+    <string name="drawer_categories_no_games">No games found</string>
+    <string name="drawer_categories_refresh">Refresh</string>
+    <string name="drawer_categories_search">Search apps</string>
+    <string name="drawer_categories_options">More options</string>
+    <string name="drawer_categories_show_hidden">Show hidden apps in this tab</string>
+    <string name="drawer_categories_hide_hidden">Hide hidden apps in this tab</string>
+    <string name="drawer_categories_long_press_hint">Choose whether to hide this app in the current tab or add/remove it from Favorites.</string>
+    <string name="drawer_categories_hide">Hide in this tab</string>
+    <string name="drawer_categories_unhide">Show in this tab</string>
+    <string name="drawer_categories_add_favorite">Add favorite</string>
+    <string name="drawer_categories_remove_favorite">Remove favorite</string>
+    <string name="drawer_categories_usage_access_required">Allow usage access to show Recent and Most used apps.</string>
+    <string name="drawer_categories_grant_usage_access">Grant usage access</string>
+    <string name="drawer_categories_most_used_empty">No foreground usage data for the last 30 days.</string>
+    <string name="drawer_categories_recent_empty">No recent app usage in the last 30 days.</string>
 
     <string name="app_drawer_folder">App drawer folders</string>
     <string name="selected_apps">Selected apps</string>
@@ -272,6 +314,7 @@
     <string name="vibration_feedback_minimal_choice">Minimal</string>
     <string name="vibration_feedback_default_choice">Default</string>
     <string name="vibration_feedback_expressive_choice">Expressive</string>
+    <string name="vibration_feedback_duration_label">Vibration duration</string>
 
 
     <string name="recents_lock_unlock">App locking</string>
@@ -315,7 +358,17 @@
     <string name="set_default_launcher_tip">To access shortcuts and additional features, set Lawnchair as your default launcher</string>
 
     <string name="notification_dots">Notification dots</string>
+    <string name="notification_badges">Notification badges</string>
     <string name="show_notification_count">Show notification counter</string>
+    <string name="notification_badge_style">Badge style</string>
+    <string name="notification_badge_dots">Dots</string>
+    <string name="notification_badge_numeric_dots">Numeric dots</string>
+    <string name="notification_badge_position">Position</string>
+    <string name="notification_badge_top_right">Top right</string>
+    <string name="notification_badge_top_left">Top left</string>
+    <string name="notification_badge_bottom_right">Bottom right</string>
+    <string name="notification_badge_bottom_left">Bottom left</string>
+    <string name="notification_badge_size">Badge size</string>
     <string name="notification_dots_color">Notification dot color</string>
     <string name="notification_dots_text_color">Notification counter color</string>
     <string name="notification_dots_color_contrast_warning_always">Notification dot and counter colors don\'t have enough contrast with each other</string>
@@ -754,6 +807,13 @@
     <string name="feed_provider">Feed provider</string>
 
     <string name="wallpaper_scrolling_label">Scroll wallpaper</string>
+    <string name="workspace_scroll_effect_label">Page transition effect</string>
+    <string name="workspace_scroll_effect_none">None</string>
+    <string name="workspace_scroll_effect_cube">Cube</string>
+    <string name="workspace_scroll_effect_card_stack">Card stack</string>
+    <string name="workspace_scroll_effect_flip">Flip</string>
+    <string name="workspace_scroll_effect_accordion">Accordion</string>
+    <string name="workspace_scroll_effect_zoom">Zoom fade</string>
     <string name="wallpaper_depth_effect_label">Wallpaper depth effect</string>
     <string name="wallpaper_depth_effect_description">Zoom and blur the wallpaper when moving between areas of the launcher, like the app drawer and recents</string>
     <string name="show_sys_ui_scrim">Top shadow</string>
@@ -911,6 +971,7 @@
     <string name="pref_all_apps_show_scrollbar_title">Show scrollbar</string>
 
     <string name="app_drawer_columns">App drawer columns</string>
+    <string name="horizontal_paged_app_drawer">Horizontal paged app drawer</string>
     <string name="row_height_label">Row height</string>
     <string name="app_drawer_haptic_feedback_label">Haptic feedback</string>
     <string name="app_drawer_indent_label">Horizontal padding</string>

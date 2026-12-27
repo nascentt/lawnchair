@@ -17,6 +17,7 @@
 package com.android.launcher3.util;
 
 import android.content.Context;
+import android.os.VibrationEffect;
 import android.os.Vibrator;
 
 import androidx.annotation.Nullable;
@@ -26,6 +27,7 @@ import com.android.launcher3.dagger.LauncherAppSingleton;
 import com.android.launcher3.dagger.LauncherBaseAppComponent;
 import com.android.launcher3.logging.DumpManager;
 
+import com.google.android.msdl.data.model.FeedbackLevel;
 import com.google.android.msdl.data.model.MSDLToken;
 import com.google.android.msdl.domain.InteractionProperties;
 import com.google.android.msdl.domain.MSDLPlayer;
@@ -47,12 +49,24 @@ public class MSDLPlayerWrapper {
 
     /** Internal player */
     private final MSDLPlayer mMSDLPlayer;
+    private final Vibrator mVibrator;
+
+    private static volatile FeedbackLevel sSystemFeedbackLevel = FeedbackLevel.DEFAULT;
+    private static volatile int sCustomFeedbackDurationMs = 100;
+
+    public static void setSystemFeedbackLevel(FeedbackLevel level) {
+        sSystemFeedbackLevel = level;
+    }
+
+    public static void setCustomFeedbackDurationMs(int durationMs) {
+        sCustomFeedbackDurationMs = Math.max(50, Math.min(1000, durationMs));
+    }
 
     @Inject
     public MSDLPlayerWrapper(@ApplicationContext Context context,
             DumpManager dumpManager, DaggerSingletonTracker lifeCycle) {
-        Vibrator vibrator = context.getSystemService(Vibrator.class);
-        mMSDLPlayer = MSDLPlayer.Companion.createPlayer(vibrator,
+        mVibrator = context.getSystemService(Vibrator.class);
+        mMSDLPlayer = MSDLPlayer.Companion.createPlayer(mVibrator,
                 java.util.concurrent.Executors.newSingleThreadExecutor(),
                 null /* useHapticFeedbackForToken */);
         lifeCycle.addCloseable(dumpManager.register(this::dump));
@@ -60,12 +74,20 @@ public class MSDLPlayerWrapper {
 
     /** Perform MSDL feedback for a token with interaction properties */
     public void playToken(MSDLToken token, InteractionProperties properties) {
-        mMSDLPlayer.playToken(token, properties);
+        playTokenWithCustomDuration(token, properties);
     }
 
     /** Perform MSDL feedback for a token without properties */
     public void playToken(MSDLToken token) {
-        mMSDLPlayer.playToken(token, null);
+        playTokenWithCustomDuration(token, null);
+    }
+
+    private void playTokenWithCustomDuration(MSDLToken token, InteractionProperties properties) {
+        if (sSystemFeedbackLevel.compareTo(token.getMinimumFeedbackLevel()) < 0) return;
+        if (mVibrator != null && mVibrator.hasVibrator()) {
+            mVibrator.vibrate(VibrationEffect.createOneShot(
+                    sCustomFeedbackDurationMs, VibrationEffect.DEFAULT_AMPLITUDE));
+        }
     }
 
     public List<MSDLEvent> getHistory() {

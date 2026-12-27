@@ -75,6 +75,26 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     private final AllAppsFastScrollHelper mFastScrollHelper;
     private int mCumulativeVerticalScroll;
     private ConstraintLayout mLetterList;
+    private boolean mHorizontalPagedMode;
+    private boolean mSnapToPageAfterScroll;
+    private int mPageBasePaddingTop;
+    private int mPageBasePaddingBottom;
+
+    private final RecyclerView.OnScrollListener mPageSnapListener =
+            new RecyclerView.OnScrollListener() {
+                @Override
+                public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
+                    if (!mHorizontalPagedMode) {
+                        return;
+                    }
+                    if (newState == SCROLL_STATE_DRAGGING) {
+                        mSnapToPageAfterScroll = true;
+                    } else if (newState == SCROLL_STATE_IDLE && mSnapToPageAfterScroll) {
+                        mSnapToPageAfterScroll = false;
+                        post(AllAppsRecyclerView.this::snapToNearestHorizontalPage);
+                    }
+                }
+            };
 
     public AlphabeticalAppsList<?> mApps;
 
@@ -95,6 +115,7 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
         super(context, attrs, defStyleAttr);
         mNumAppsPerRow = LauncherAppState.getIDP(context).numColumns;
         mFastScrollHelper = new AllAppsFastScrollHelper(this);
+        addOnScrollListener(mPageSnapListener);
     }
 
     /**
@@ -106,6 +127,72 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
 
     public AlphabeticalAppsList<?> getApps() {
         return mApps;
+    }
+
+    /** Enables horizontal page snapping without changing the default vertical drawer mode. */
+    public void setHorizontalPagedMode(boolean enabled) {
+        mHorizontalPagedMode = enabled;
+        setClipToPadding(enabled);
+        mSnapToPageAfterScroll = false;
+        if (getAdapter() instanceof AllAppsGridAdapter) {
+            ((AllAppsGridAdapter<?>) getAdapter()).setHorizontalPagedMode(enabled);
+        }
+        if (enabled) {
+            updateHorizontalPageDimensions();
+        }
+    }
+
+    /** Applies the regular header/inset padding plus balanced space to match row pitch to columns. */
+    public void setHorizontalPageBasePadding(int left, int top, int right, int bottom) {
+        mPageBasePaddingTop = top;
+        mPageBasePaddingBottom = bottom;
+        setPadding(left, top, right, bottom);
+        if (mHorizontalPagedMode) {
+            updateHorizontalPageDimensions();
+        }
+    }
+
+    private void updateHorizontalPageDimensions() {
+        if (!mHorizontalPagedMode || !(getAdapter() instanceof AllAppsGridAdapter)) {
+            return;
+        }
+        AllAppsGridAdapter<?> adapter = (AllAppsGridAdapter<?>) getAdapter();
+        DeviceProfile deviceProfile = ActivityContext.lookupContext(getContext()).getDeviceProfile();
+        int availableHeight = Math.max(1,
+                getHeight() - mPageBasePaddingTop - mPageBasePaddingBottom);
+        int columns = Math.max(1, adapter.getAppsPerRow());
+        int availableWidth = Math.max(1, getWidth() - getPaddingLeft() - getPaddingRight());
+        int pageCellWidth = Math.max(1, availableWidth / columns);
+        int rows = Math.max(1, Math.round(availableHeight / (float) pageCellWidth));
+        rows = Math.min(rows, Math.max(1, deviceProfile.getMaxAllAppsRowCount()));
+        int balancedGridHeight = Math.min(availableHeight, rows * pageCellWidth);
+        int extraVerticalPadding = (availableHeight - balancedGridHeight) / 2;
+        setPadding(getPaddingLeft(), mPageBasePaddingTop + extraVerticalPadding,
+                getPaddingRight(), mPageBasePaddingBottom + extraVerticalPadding);
+        adapter.setHorizontalPageDimensions(rows, pageCellWidth);
+
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            RecyclerView.ViewHolder holder = getChildViewHolder(child);
+            adapter.applyHorizontalPageItemWidth(child, holder.getItemViewType());
+        }
+        requestLayout();
+    }
+
+    private void snapToNearestHorizontalPage() {
+        if (!mHorizontalPagedMode || getWidth() == 0) {
+            return;
+        }
+        int pageWidth = Math.max(1, getWidth() - getPaddingLeft() - getPaddingRight());
+        int offset = computeHorizontalScrollOffset();
+        int maxOffset = Math.max(0, computeHorizontalScrollRange()
+                - computeHorizontalScrollExtent());
+        int targetOffset = Math.min(
+                Math.round(offset / (float) pageWidth) * pageWidth, maxOffset);
+        int delta = targetOffset - offset;
+        if (Math.abs(delta) > 1) {
+            smoothScrollBy(delta, 0);
+        }
     }
 
     protected void updatePoolSize() {
@@ -148,7 +235,9 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
         updatePoolSize();
+        updateHorizontalPageDimensions();
     }
 
     public void onSearchResultsChanged() {
@@ -159,6 +248,13 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     @Override
     public void onScrollStateChanged(int state) {
         super.onScrollStateChanged(state);
+        if (mHorizontalPagedMode) {
+            if (state == SCROLL_STATE_DRAGGING) {
+                requestFocus();
+                ActivityContext.lookupContext(getContext()).hideKeyboard();
+            }
+            return;
+        }
 
         StatsLogManager mgr = ActivityContext.lookupContext(getContext()).getStatsLogManager();
         switch (state) {

@@ -50,6 +50,7 @@ fun <T> ListPreference(
     enabled: Boolean = true,
     description: String? = null,
     endWidget: (@Composable () -> Unit)? = null,
+    hapticFeedbackEnabled: Boolean = true,
 ) {
     val value = adapter.state.value
     ListPreference(
@@ -61,6 +62,7 @@ fun <T> ListPreference(
         enabled = enabled,
         description = description,
         endWidget = endWidget,
+        hapticFeedbackEnabled = hapticFeedbackEnabled,
     )
 }
 
@@ -75,6 +77,7 @@ fun <T> ListPreference(
     description: String? = null,
     startWidget: (@Composable () -> Unit)? = null,
     endWidget: (@Composable () -> Unit)? = null,
+    hapticFeedbackEnabled: Boolean = true,
 ) {
     val bottomSheetHandler = bottomSheetHandler
     val currentDescription = description ?: entries
@@ -91,7 +94,9 @@ fun <T> ListPreference(
         endWidget = endWidget,
         onClick = if (enabled) {
             {
-                mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
+                if (hapticFeedbackEnabled) {
+                    mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
+                }
                 bottomSheetHandler.show {
                     ModalBottomSheetContent(
                         title = { Text(label) },
@@ -113,7 +118,9 @@ fun <T> ListPreference(
                                     enabled = item.enabled,
                                     title = { Text(item.label()) },
                                     onClick = {
-                                        mMSDLPlayerWrapper.playToken(MSDLToken.TAP_LOW_EMPHASIS)
+                                        if (hapticFeedbackEnabled) {
+                                            mMSDLPlayerWrapper.playToken(MSDLToken.TAP_LOW_EMPHASIS)
+                                        }
                                         if (item.enabled) {
                                             onValueChange(item.value)
                                             bottomSheetHandler.hide()

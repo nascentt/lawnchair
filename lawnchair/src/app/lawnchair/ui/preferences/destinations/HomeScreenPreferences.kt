@@ -42,6 +42,7 @@ import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.OverlayHandlerPreference
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
+import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
@@ -109,6 +110,18 @@ fun HomeScreenPreferences(
                 prefs.infiniteScrolling.getAdapter(),
                 label = stringResource(id = R.string.infinite_scrolling_label),
                 description = stringResource(id = R.string.infinite_scrolling_description),
+            )
+            ListPreference(
+                adapter = prefs2.workspaceScrollEffect.getAdapter(),
+                label = stringResource(id = R.string.workspace_scroll_effect_label),
+                entries = listOf(
+                    ListPreferenceEntry(0) { stringResource(R.string.workspace_scroll_effect_none) },
+                    ListPreferenceEntry(1) { stringResource(R.string.workspace_scroll_effect_cube) },
+                    ListPreferenceEntry(2) { stringResource(R.string.workspace_scroll_effect_card_stack) },
+                    ListPreferenceEntry(3) { stringResource(R.string.workspace_scroll_effect_flip) },
+                    ListPreferenceEntry(4) { stringResource(R.string.workspace_scroll_effect_accordion) },
+                    ListPreferenceEntry(5) { stringResource(R.string.workspace_scroll_effect_zoom) },
+                ),
             )
             if (hasMotionSensor) {
                 SwitchPreference(

@@ -255,6 +255,7 @@ import com.android.launcher3.util.WallpaperThemeManager;
 import com.android.launcher3.views.FloatingIconView;
 import com.android.launcher3.views.FloatingSurfaceView;
 import com.android.launcher3.views.OptionsPopupView;
+import app.lawnchair.allapps.WorkspaceFolderIntentHandler;
 import app.lawnchair.views.EditModePageStrip;
 import com.android.launcher3.views.ScrimView;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
@@ -316,6 +317,14 @@ public class Launcher extends StatefulActivity<LauncherState>
 
     public static final String INTENT_ACTION_ALL_APPS_TOGGLE =
             "launcher.intent_action_all_apps_toggle";
+
+    /** Request a user-confirmed empty workspace folder. */
+    public static final String ACTION_CREATE_EMPTY_FOLDER =
+            "app.lawnchair.action.CREATE_EMPTY_FOLDER";
+    /** Request a user-confirmed folder populated with AppLauncher+ categories. */
+    public static final String ACTION_CREATE_CATEGORIES_FOLDER =
+            "app.lawnchair.action.CREATE_CATEGORIES_FOLDER";
+    public static final String EXTRA_FOLDER_NAME = "app.lawnchair.extra.FOLDER_NAME";
 
     private static final String EXCLUDE_CLOSE_WIDGET_PICKER =
             "launcher.extra.EXCLUDE_CLOSE_WIDGET_PICKER";
@@ -591,6 +600,28 @@ public class Launcher extends StatefulActivity<LauncherState>
                 AbstractFloatingView.getTopOpenView(Launcher.this);
         if (topView != null && topView.canHandleBack()) {
             return topView;
+        }
+
+        // When browsing inside the Categories drawer, Back first returns to its category grid.
+        if (mStateManager.getState() == ALL_APPS && mAppsView != null
+                && mAppsView.canHandleCategoriesBack()) {
+            return new OnBackAnimationCallback() {
+                @Override
+                public void onBackInvoked() {
+                    mAppsView.handleCategoriesBack();
+                }
+            };
+        }
+
+        // Close the app drawer directly on Back instead of allowing another handler/state
+        // to restore an unrelated previous launcher state.
+        if (mStateManager.getState() == ALL_APPS) {
+            return new OnBackAnimationCallback() {
+                @Override
+                public void onBackInvoked() {
+                    mStateManager.goToState(NORMAL);
+                }
+            };
         }
 
         // #4 Custom back handlers
@@ -1664,6 +1695,8 @@ public class Launcher extends StatefulActivity<LauncherState>
         } else if (Intent.ACTION_SHOW_WORK_APPS.equals(intent.getAction())) {
             showAllAppsWithSelectedTabFromIntent(alreadyOnHome,
                     ActivityAllAppsContainerView.AdapterHolder.WORK);
+        } else if (WorkspaceFolderIntentHandler.handle(this, intent)) {
+            // Folder creation is confirmed in a dialog and inserted through the launcher model.
         }
 
         TraceHelper.INSTANCE.endSection();
@@ -2093,6 +2126,21 @@ public class Launcher extends StatefulActivity<LauncherState>
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         TestLogging.recordKeyEvent(TestProtocol.SEQUENCE_MAIN, "Key event", event);
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK
+                && mStateManager != null
+                && mStateManager.getState() == ALL_APPS) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                AbstractFloatingView topView = AbstractFloatingView.getTopOpenView(this);
+                if (topView != null && topView.canHandleBack()) {
+                    topView.onBackInvoked();
+                } else if (mAppsView != null && mAppsView.handleCategoriesBack()) {
+                    // Stay in All Apps; the first Back leaves the open category page.
+                } else {
+                    mStateManager.goToState(NORMAL);
+                }
+            }
+            return true;
+        }
         return (event.getKeyCode() == KeyEvent.KEYCODE_HOME) || super.dispatchKeyEvent(event);
     }
 
@@ -2116,6 +2164,18 @@ public class Launcher extends StatefulActivity<LauncherState>
     @Override
     @TargetApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void onBackPressed() {
+        // Android versions before predictive-back dispatch through Activity.onBackPressed()
+        // instead of the registered OnBackInvokedDispatcher callback.
+        if (mStateManager != null && mStateManager.getState() == ALL_APPS) {
+            AbstractFloatingView topView = AbstractFloatingView.getTopOpenView(this);
+            if (topView == null || !topView.canHandleBack()) {
+                if (mAppsView != null && mAppsView.handleCategoriesBack()) {
+                    return;
+                }
+                mStateManager.goToState(NORMAL);
+                return;
+            }
+        }
         getOnBackAnimationCallback().onBackInvoked();
     }
 

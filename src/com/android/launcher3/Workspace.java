@@ -1680,8 +1680,111 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             if (child != null) {
                 float scrollProgress = getScrollProgress(screenCenter, child, i);
                 child.setScrollProgress(scrollProgress);
+                applyPageTransitionEffect(child, scrollProgress);
             }
         }
+    }
+
+    private void applyPageTransitionEffect(CellLayout page, float progress) {
+        int effect = PreferenceCacheExtensionsKt.firstCached(
+                mPreferenceManager2.getWorkspaceScrollEffect());
+        if (!mLauncher.isInState(NORMAL) || mDragController.isDragging()) {
+            effect = 0;
+        }
+
+        float width = Math.max(1, page.getMeasuredWidth());
+        float height = Math.max(1, page.getMeasuredHeight());
+        float distance = progress;
+        float absoluteDistance = Math.abs(distance);
+        View content = page.getShortcutsAndWidgets();
+
+        // Reset first so a previously transformed page returns to its base view properties.
+        page.setTranslationX(0f);
+        page.setTranslationY(0f);
+        page.setTranslationZ(0f);
+        page.setRotation(0f);
+        page.setRotationY(0f);
+        page.setRotationX(0f);
+        page.setScaleX(1f);
+        page.setScaleY(1f);
+        page.setAlpha(1f);
+        content.setAlpha(1f);
+        page.setPivotX(width / 2f);
+        page.setPivotY(height / 2f);
+        page.setCameraDistance(novaCameraDistance(3250f));
+
+        if (effect == 0 || Float.isNaN(distance) || distance <= -1f || distance >= 1f
+                || distance == 0f) {
+            return;
+        }
+
+        switch (effect) {
+            case 1: // Cube
+                page.setRotationY(-90f * distance);
+                float cubeScale = 1.5f - Math.abs(0.5f - absoluteDistance);
+                page.setScaleX(cubeScale);
+                page.setScaleY(cubeScale);
+                page.setCameraDistance(novaCameraDistance(800f));
+                page.setPivotX(distance > 0 ? width : 0f);
+                content.setAlpha(absoluteDistance <= 0.75f
+                        ? 1f : 1f - accelerate((absoluteDistance - 0.75f) / 0.25f, 0.5f));
+                break;
+            case 2: // Card stack
+                float outgoing = Math.abs(Math.min(0f, distance));
+                float stackDepth = 1.5f * outgoing / (outgoing + 0.5f);
+                float stackScale = 1f - 0.26f * stackDepth;
+                page.setScaleX(stackScale);
+                page.setScaleY(stackScale);
+                page.setTranslationX(Math.min(0f, distance) * (width + mPageSpacing));
+                if (distance > 0f) {
+                    page.setTranslationZ(1f);
+                    if (mLauncher.getDeviceProfile().getDeviceProperties().isTablet()) {
+                        content.setAlpha(decelerate(1f - distance, 4f));
+                    }
+                } else {
+                    content.setAlpha(accelerate(1f - absoluteDistance, 0.9f));
+                }
+                break;
+            case 3: // Flip
+                page.setTranslationX((width + mPageSpacing) * distance);
+                float flipScale = 1f - 0.5f * (0.5f - Math.abs(0.5f - absoluteDistance));
+                page.setScaleX(flipScale);
+                page.setScaleY(flipScale);
+                page.setCameraDistance(novaCameraDistance(3250f));
+                page.setRotationY(-180f * distance);
+                content.setAlpha(absoluteDistance < 0.5f ? 1f : 0f);
+                break;
+            case 4: // Accordion: compress the outgoing page horizontally around its right edge.
+                page.setTranslationX(Math.min(0f, distance) * page.getMeasuredWidth());
+                page.setPivotX(page.getWidth());
+                page.setScaleX(1f - absoluteDistance);
+                content.setAlpha(absoluteDistance <= 0.5f
+                        ? 1f : 1f - accelerate(2f * (absoluteDistance - 0.5f), 0.8f));
+                break;
+            case 5: // Zoom fade
+                page.setTranslationX((width + mPageSpacing) * distance);
+                content.setAlpha(1f - absoluteDistance);
+                float zoomScale = absoluteDistance < 0.5f ? 1f : 1.5f - absoluteDistance;
+                page.setScaleX(zoomScale);
+                page.setScaleY(zoomScale);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private float novaCameraDistance(float multiplier) {
+        float density = mLauncher.getResources().getDisplayMetrics().density;
+        boolean isTablet = mLauncher.getDeviceProfile().getDeviceProperties().isTablet();
+        return multiplier * density * (isTablet ? 2f : density);
+    }
+
+    private static float accelerate(float input, float factor) {
+        return (float) Math.pow(input, 2f * factor);
+    }
+
+    private static float decelerate(float input, float factor) {
+        return 1f - (float) Math.pow(1f - input, 2f * factor);
     }
 
     protected void onAttachedToWindow() {

@@ -73,6 +73,11 @@
                 <category android:name="android.intent.category.MONKEY"/>
                 <category android:name="android.intent.category.LAUNCHER_APP" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="app.lawnchair.action.CREATE_EMPTY_FOLDER" />
+                <action android:name="app.lawnchair.action.CREATE_CATEGORIES_FOLDER" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
             <meta-data
                 android:name="com.android.launcher3.grid.control"
                 android:value="${packageName}.grid_control" />

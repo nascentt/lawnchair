@@ -69,11 +69,13 @@ public class DotInfo {
      * Returns whether the notification was removed (false if it didn't exist).
      */
     public boolean removeNotificationKey(NotificationKeyData notificationKey) {
-        boolean removed = mNotificationKeys.remove(notificationKey);
-        if (removed) {
-            mTotalCount -= notificationKey.count;
+        int index = mNotificationKeys.indexOf(notificationKey);
+        if (index < 0) {
+            return false;
         }
-        return removed;
+        // Subtract the count we originally stored, not potentially stale data in the callback.
+        mTotalCount -= mNotificationKeys.remove(index).count;
+        return true;
     }
 
     public List<NotificationKeyData> getNotificationKeys() {

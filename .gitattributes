@@ -2,3 +2,4 @@
 
 *.bat text eol=crlf
 *.jar binary
+patches/systemui/*.patch whitespace=-blank-at-eol
