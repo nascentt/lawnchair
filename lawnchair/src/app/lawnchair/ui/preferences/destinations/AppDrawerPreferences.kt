@@ -17,6 +17,7 @@
 package app.lawnchair.ui.preferences.destinations
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -35,6 +36,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,6 +78,7 @@ private enum class AppLauncherSourceAvailability {
     CHECKING,
     AVAILABLE,
     NOT_INSTALLED,
+    PROVIDER_UNAVAILABLE,
     DATA_SHARING_UNAVAILABLE,
 }
 
@@ -83,7 +87,7 @@ private suspend fun checkAppLauncherSource(context: Context): AppLauncherSourceA
         try {
             context.packageManager.getApplicationInfo(APPLAUNCHER_PACKAGE, 0)
             val cursor = context.contentResolver.query(APPLAUNCHER_CATEGORIES_URI, null, null, null, null)
-                ?: return@withContext AppLauncherSourceAvailability.DATA_SHARING_UNAVAILABLE
+                ?: return@withContext AppLauncherSourceAvailability.PROVIDER_UNAVAILABLE
             cursor.close()
             AppLauncherSourceAvailability.AVAILABLE
         } catch (_: PackageManager.NameNotFoundException) {
@@ -91,11 +95,21 @@ private suspend fun checkAppLauncherSource(context: Context): AppLauncherSourceA
         } catch (_: SecurityException) {
             AppLauncherSourceAvailability.DATA_SHARING_UNAVAILABLE
         } catch (_: Exception) {
-            AppLauncherSourceAvailability.DATA_SHARING_UNAVAILABLE
+            AppLauncherSourceAvailability.PROVIDER_UNAVAILABLE
         }
     }
 
 private const val APPLAUNCHER_PACKAGE = "com.altlimit.applauncher"
+private const val APPLAUNCHER_FORK_URL = "https://github.com/nascentt/applauncher"
+
+private fun openAppLauncherFork(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(APPLAUNCHER_FORK_URL))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
 private val APPLAUNCHER_CATEGORIES_URI = Uri.parse(
     "content://com.altlimit.applauncher.categorybridge/categories",
 )
@@ -155,9 +169,22 @@ fun AppDrawerPreferences(
                         AppLauncherSourceAvailability.CHECKING -> WarningPreference(
                             text = stringResource(R.string.drawer_category_source_applauncher_checking),
                         )
-                        AppLauncherSourceAvailability.NOT_INSTALLED -> WarningPreference(
-                            text = stringResource(R.string.drawer_category_source_applauncher_unavailable),
-                        )
+                        AppLauncherSourceAvailability.NOT_INSTALLED -> {
+                            WarningPreference(
+                                text = stringResource(R.string.drawer_category_source_applauncher_unavailable),
+                            )
+                            TextButton(onClick = { openAppLauncherFork(context) }) {
+                                Text(stringResource(R.string.drawer_categories_get_applauncher_fork))
+                            }
+                        }
+                        AppLauncherSourceAvailability.PROVIDER_UNAVAILABLE -> {
+                            WarningPreference(
+                                text = stringResource(R.string.drawer_category_source_applauncher_provider_unavailable),
+                            )
+                            TextButton(onClick = { openAppLauncherFork(context) }) {
+                                Text(stringResource(R.string.drawer_categories_get_applauncher_fork))
+                            }
+                        }
                         AppLauncherSourceAvailability.DATA_SHARING_UNAVAILABLE -> WarningPreference(
                             text = stringResource(R.string.drawer_category_source_applauncher_not_shared),
                         )

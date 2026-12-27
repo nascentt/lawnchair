@@ -6,6 +6,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Process
 import android.util.Log
+import android.view.ViewGroup
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherAppState
@@ -39,32 +43,94 @@ object WorkspaceFolderIntentHandler {
             ?: context.getString(if (isCategoriesFolder) R.string.drawer_categories_folder_name else R.string.drawer_empty_folder_name)
 
         try {
-            val folder = FolderInfo().apply { title = folderName }
-            val shortcuts = if (isCategoriesFolder) buildCategoryShortcuts(context) else emptyList()
-            if (isCategoriesFolder && shortcuts.isEmpty()) {
+            val categories = if (isCategoriesFolder) buildCategoryShortcuts(context) else emptyList()
+            if (isCategoriesFolder && categories.isEmpty()) {
                 Toast.makeText(context, R.string.drawer_categories_folder_unavailable, Toast.LENGTH_LONG).show()
                 return true
             }
-            shortcuts.forEach(folder::add)
-            val names = shortcuts.map { it.title?.toString().orEmpty() }
-            val summary = if (names.isEmpty()) {
+            val gameCategories = categories.filter {
+                it.key.contains("GAME", ignoreCase = true) && !it.key.equals("--Games--", ignoreCase = true)
+            }
+            val appCategories = categories.filterNot { it.key.contains("GAME", ignoreCase = true) }
+            val canSplit = isCategoriesFolder && appCategories.isNotEmpty() && gameCategories.isNotEmpty()
+
+            val summary = if (categories.isEmpty()) {
                 context.getString(R.string.drawer_empty_folder_confirm, folderName)
             } else {
-                context.getString(R.string.drawer_categories_folder_confirm, folderName, names.take(8).joinToString("\n• ")) +
-                    if (names.size > 8) "\n… ${names.size - 8} more" else ""
+                context.getString(
+                    R.string.drawer_categories_folder_confirm,
+                    folderName,
+                    previewNames(categories),
+                )
             }
-            AlertDialog.Builder(context)
+
+            val splitSelection = booleanArrayOf(false)
+            val builder = AlertDialog.Builder(context)
                 .setTitle(R.string.drawer_create_folder_title)
-                .setMessage(summary)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.drawer_create_folder_action) { _, _ ->
-                    LauncherAppState.getInstance(context).model.enqueueModelUpdateTask(
-                        AddFoldersWithItemsTask(listOf(folder)) {
-                            Toast.makeText(context, R.string.drawer_folder_created, Toast.LENGTH_LONG).show()
-                        },
+            if (canSplit) {
+                val splitSummary = context.getString(
+                    R.string.drawer_categories_split_confirm,
+                    appCategories.size,
+                    previewNames(appCategories),
+                    gameCategories.size,
+                    previewNames(gameCategories),
+                )
+                val density = context.resources.displayMetrics.density
+                val padding = (24 * density).toInt()
+                val summaryView = TextView(context).apply {
+                    setTextAppearance(android.R.style.TextAppearance_Material_Body1)
+                    text = summary
+                }
+                val splitCheckbox = CheckBox(context).apply {
+                    text = context.getString(R.string.drawer_categories_split_folders)
+                    setOnCheckedChangeListener { _, checked ->
+                        splitSelection[0] = checked
+                        summaryView.text = if (checked) splitSummary else summary
+                    }
+                }
+                val content = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(padding, (8 * density).toInt(), padding, (8 * density).toInt())
+                    addView(
+                        summaryView,
+                        LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ),
+                    )
+                    addView(
+                        splitCheckbox,
+                        LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ),
                     )
                 }
-                .show()
+                builder.setView(content)
+            } else {
+                builder.setMessage(summary)
+            }
+            builder.setPositiveButton(R.string.drawer_create_folder_action) { _, _ ->
+                val folders = if (splitSelection[0] && canSplit) {
+                    listOf(
+                        makeFolder(context.getString(R.string.drawer_categories_apps_filter), appCategories),
+                        makeFolder(context.getString(R.string.drawer_categories_games_filter), gameCategories),
+                    )
+                } else {
+                    listOf(makeFolder(folderName, categories))
+                }
+                LauncherAppState.getInstance(context).model.enqueueModelUpdateTask(
+                    AddFoldersWithItemsTask(folders) {
+                        Toast.makeText(
+                            context,
+                            if (folders.size > 1) R.string.drawer_folders_created else R.string.drawer_folder_created,
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    },
+                )
+            }
+            builder.show()
         } catch (error: Exception) {
             Log.e("WorkspaceFolderIntent", "Folder creation request failed", error)
             val detail = error.localizedMessage?.takeIf(String::isNotBlank).orEmpty()
@@ -77,13 +143,28 @@ object WorkspaceFolderIntentHandler {
         return true
     }
 
-    private fun buildCategoryShortcuts(context: Context): List<WorkspaceItemInfo> {
+    private fun makeFolder(name: String, shortcuts: List<CategoryShortcut>) = FolderInfo().apply {
+        title = name
+        shortcuts.forEach { add(it.shortcut) }
+    }
+
+    private fun previewNames(categories: List<CategoryShortcut>): String {
+        val shown = categories.take(6).joinToString("\n• ") { it.shortcut.title?.toString().orEmpty() }
+        return if (categories.size > 6) "$shown\n… ${categories.size - 6} more" else shown
+    }
+
+    private data class CategoryShortcut(
+        val key: String,
+        val shortcut: WorkspaceItemInfo,
+    )
+
+    private fun buildCategoryShortcuts(context: Context): List<CategoryShortcut> {
         val launchIntent = context.packageManager.getLaunchIntentForPackage(APP_LAUNCHER_PACKAGE)
             ?: return emptyList()
         val categoryUri = Uri.parse("content://$CATEGORY_PROVIDER/categories")
         val categories = context.contentResolver.query(categoryUri, null, null, null, null)
             ?: return emptyList()
-        val result = mutableListOf<WorkspaceItemInfo>()
+        val result = mutableListOf<CategoryShortcut>()
         categories.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow("_id")
             val nameColumn = cursor.getColumnIndexOrThrow("name")
@@ -95,7 +176,9 @@ object WorkspaceFolderIntentHandler {
                 if (name.isEmpty()) continue
                 val categoryId = cursor.getLong(idColumn)
                 val key = if (keyColumn >= 0) cursor.getString(keyColumn).orEmpty() else name
-                if (key.startsWith("--")) continue
+                // Keep AppLauncher+'s aggregate Games category in the combined folder;
+                // other synthetic categories are grouping/filter folders, not app categories.
+                if (key.startsWith("--") && !key.equals("--Games--", ignoreCase = true)) continue
                 val shortcutIntent = Intent(launchIntent).apply {
                     action = Intent.ACTION_MAIN
                     putExtra("category_id", categoryId.toInt())
@@ -114,7 +197,7 @@ object WorkspaceFolderIntentHandler {
                         )
                     }
                 }
-                result += shortcut
+                result += CategoryShortcut(key, shortcut)
             }
         }
         return result

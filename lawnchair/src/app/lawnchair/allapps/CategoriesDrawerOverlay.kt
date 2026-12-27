@@ -167,6 +167,17 @@ private data class SharedCategoryRead(
     val issue: CategorySourceIssue? = null,
 )
 
+private const val APP_LAUNCHER_FORK_URL = "https://github.com/nascentt/applauncher"
+
+private fun openAppLauncherFork(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(APP_LAUNCHER_FORK_URL))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CategoriesDrawerContent(
@@ -471,6 +482,15 @@ private fun CategoriesDrawerContent(
                         stringResource(categorySourceIssue!!.messageRes),
                         textAlign = TextAlign.Center,
                     )
+                    if (categorySourceIssue == CategorySourceIssue.APP_LAUNCHER_MISSING ||
+                        categorySourceIssue == CategorySourceIssue.PROVIDER_UNAVAILABLE
+                    ) {
+                        androidx.compose.material3.TextButton(
+                            onClick = { openAppLauncherFork(context) },
+                        ) {
+                            Text(stringResource(R.string.drawer_categories_get_applauncher_fork))
+                        }
+                    }
                     if (categorySourceIssue != CategorySourceIssue.APP_LAUNCHER_MISSING) {
                         androidx.compose.material3.TextButton(
                             onClick = {
