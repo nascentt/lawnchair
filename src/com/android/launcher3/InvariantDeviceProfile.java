@@ -564,7 +564,11 @@ public class InvariantDeviceProfile {
             // Wallpaper size should be the maximum of the all possible sizes Launcher expects
             int displayWidth = bounds.bounds.width();
             int displayHeight = bounds.bounds.height();
-            defaultWallpaperSize.y = Math.max(defaultWallpaperSize.y, displayHeight);
+            // Rotation can swap the display's width and height without adding a separate
+            // supported profile. Keep enough wallpaper height for the long edge in either
+            // orientation, or the wallpaper engine may only cover part of a portrait screen.
+            defaultWallpaperSize.y = Math.max(
+                    defaultWallpaperSize.y, Math.max(displayWidth, displayHeight));
 
             // We need to ensure that there is enough extra space in the wallpaper
             // for the intended parallax effects
